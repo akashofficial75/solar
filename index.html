@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced 3D Cinematic Cosmos Simulator</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #010105;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00ffff;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        .hud-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(2, 2, 10, 0.85);
+            padding: 25px;
+            border-radius: 4px;
+            border-left: 4px solid #00ffff;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+            pointer-events: none;
+            max-width: 320px;
+        }
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 20px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            text-shadow: 0 0 8px #00ffff;
+        }
+        .stats {
+            font-size: 11px;
+            line-height: 1.6;
+            opacity: 0.8;
+            color: #ffffff;
+        }
+        .system-status {
+            margin-top: 15px;
+            font-size: 10px;
+            color: #ff00ff;
+            animation: blink 2s infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud-panel">
+        <h1>ORBITAL ATLAS X-7</h1>
+        <div class="stats">
+            [SYS_STATUS]: ACTIVE<br>
+            [SECTOR]: LOCAL GALACTIC CLUSTER<br>
+            [ENGINE]: THREE.JS WEBGL R128<br>
+            ---------------------------------<br>
+            • LEFT MOUSE  : ROTATE ORBITAL PLANE<br>
+            • SCROLL WHEEL: ZOOM INNER/OUTER CORES<br>
+            • RIGHT MOUSE : PAN COSMIC CAMERA
+        </div>
+        <div class="system-status">>> SIMULATING GRAVITATIONAL FLUX...</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // --- SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x010105, 0.0004);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 4000);
+        camera.position.set(0, 220, 400);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        // --- CONTROLS ---
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.03;
+        controls.maxDistance = 1500;
+        controls.minDistance = 30;
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0x1a1a2e);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.PointLight(0xfff3e0, 3, 1500, 0.5);
+        scene.add(sunLight);
+
+        // --- PROCEDURAL TEXTURE GENERATOR (No External Image Assets Needed) ---
+        function createNoiseTexture(baseColorHex, detailColorHex, type) {
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = baseColorHex;
+            ctx.fillRect(0, 0, size, size);
+
+            ctx.fillStyle = detailColorHex;
+            for (let i = 0; i < 4000; i++) {
+                let x = Math.random() * size;
+                let y = Math.random() * size;
+                let r = Math.random() * (type === 'stripes' ? 4 : 2);
+                
+                if (type === 'stripes') {
+                    ctx.fillRect(0, y, size, r); // Gas Giant Stripes (Jupiter/Saturn)
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2); // Cratered/Rocky surfaces
+                    ctx.fill();
+                }
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- DEEP SPACE NEBULA & STARS CORES ---
+        const starCount = 15000;
+        const starGeometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(starCount * 3);
+        const colors = new Float32Array(starCount * 3);
+
+        for (let i = 0; i < starCount * 3; i += 3) {
+            const r = 800 + Math.random() * 1200;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+
+            positions[i] = r * Math.sin(phi) * Math.cos(theta);
+            positions[i+1] = r * Math.sin(phi) * Math.sin(theta);
+            positions[i+2] = r * Math.cos(phi);
+
+            // Galactic core coloring (Cygnus/Nebula hues)
+            const rand = Math.random();
+            if (rand > 0.7) {
+                colors[i] = 0.2; colors[i+1] = 0.8; colors[i+2] = 1.0; // Cyan Stars
+            } else if (rand > 0.4) {
+                colors[i] = 1.0; colors[i+1] = 0.4; colors[i+2] = 0.9; // Pink Stars
+            } else {
+                colors[i] = 1.0; colors[i+1] = 1.0; colors[i+2] = 1.0; // White Stars
+            }
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        starGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const starMaterial = new THREE.PointsMaterial({ size: 1.2, vertexColors: true, transparent: true, opacity: 0.85 });
+        const spaceField = new THREE.Points(starGeometry, starMaterial);
+        scene.add(spaceField);
+
+        // --- THE SUN (With Visual Corona Glow) ---
+        const sunGeo = new THREE.SphereGeometry(22, 32, 32);
+        const sunMat = new THREE.MeshBasicMaterial({ color: 0xffdd44 });
+        const sun = new THREE.Mesh(sunGeo, sunMat);
+        scene.add(sun);
+
+        // --- THE ASTEROID BELT (Astraea Belt) ---
+        const asteroidCount = 1200;
+        const asteroidGeo = new THREE.BufferGeometry();
+        const asterPositions = new Float32Array(asteroidCount * 3);
+        const asterSpeeds = [];
+
+        for(let i=0; i < asteroidCount * 3; i+=3) {
+            const radius = 135 + Math.random() * 25; // Placed between Mars and Jupiter
+            const angle = Math.random() * Math.PI * 2;
+            
+            asterPositions[i] = Math.cos(angle) * radius;
+            asterPositions[i+1] = (Math.random() - 0.5) * 6; // Belt thickness
+            asterPositions[i+2] = Math.sin(angle) * radius;
+            
+            asterSpeeds.push({
+                radius: radius,
+                angle: angle,
+                speed: 0.003 + Math.random() * 0.002
+            });
+        }
+        asteroidGeo.setAttribute('position', new THREE.BufferAttribute(asterPositions, 3));
+        const asterMat = new THREE.PointsMaterial({ color: 0x8aa5a5, size: 0.8, transparent: true, opacity: 0.7 });
+        const asteroidBelt = new THREE.Points(asteroidGeo, asterMat);
+        scene.add(asteroidBelt);
+
+        // --- PLANET GENERATOR PROTOCOL ---
+        const planetConfig = [
+            { name: "Mercury", r: 2.2, d: 45, sp: 0.025, base: "#555555", dtl: "#222222", type: "rock" },
+            { name: "Venus", r: 4.2, d: 65, sp: 0.018, base: "#e6b800", dtl: "#996600", type: "rock" },
+            { name: "Earth", r: 5.0, d: 90, sp: 0.012, base: "#1a3399", dtl: "#2e7d32", type: "earth", hasMoon: true },
+            { name: "Mars", r: 3.2, d: 115, sp: 0.009, base: "#b33c00", dtl: "#661f00", type: "rock" },
+            { name: "Jupiter", r: 13.0, d: 185, sp: 0.005, base: "#b07d4e", dtl: "#ffebcd", type: "stripes" },
+            { name: "Saturn", r: 10.5, d: 240, sp: 0.003, base: "#e6c280", dtl: "#997a4d", type: "stripes", hasRings: true },
+            { name: "Uranus", r: 7.0, d: 295, sp: 0.0018, base: "#b3f0ff", dtl: "#00b3b3", type: "stripes" },
+            { name: "Neptune", r: 6.8, d: 345, sp: 0.0012, base: "#1e3c96", dtl: "#0f1e4b", type: "stripes" }
+        ];
+
+        const planets = [];
+
+        planetConfig.forEach(cfg => {
+            // Precise Orbit Path Blueprint
+            const orbitGeo = new THREE.BufferGeometry();
+            const points = [];
+            for (let j = 0; j <= 128; j++) {
+                let theta = (j / 128) * Math.PI * 2;
+                points.push(new THREE.Vector3(Math.cos(theta) * cfg.d, 0, Math.sin(theta) * cfg.d));
+            }
+            orbitGeo.setFromPoints(points);
+            const orbitMat = new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.08 });
+            const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+            scene.add(orbitLine);
+
+            // Planet Body Mesh
+            const texture = createNoiseTexture(cfg.base, cfg.dtl, cfg.type);
+            const geo = new THREE.SphereGeometry(cfg.r, 32, 32);
+            const mat = new THREE.MeshStandardMaterial({ 
+                map: texture, 
+                roughness: cfg.type === 'stripes' ? 0.9 : 0.6,
+                metalness: 0.1 
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            scene.add(mesh);
+
+            // Saturn Rings Realism Engine
+            if (cfg.hasRings) {
+                const rGeo = new THREE.RingGeometry(cfg.r + 3, cfg.r + 14, 64);
+                // Rotate mapping slightly for depth profile
+                var pos = rGeo.attributes.position;
+                var v3 = new THREE.Vector3();
+                for (let i = 0; i < pos.count; i++){
+                    v3.fromBufferAttribute(pos, i);
+                    rGeo.attributes.position.setY(i, v3.y * 0.1);
+                }
+                const rMat = new THREE.MeshStandardMaterial({ color: 0xbc9e76, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+                const ringMesh = new THREE.Mesh(rGeo, rMat);
+                ringMesh.rotation.x = Math.PI / 2.2;
+                mesh.add(ringMesh);
+            }
+
+            // Earth's Lunar Module (The Moon)
+            let moonMesh = null;
+            if (cfg.hasMoon) {
+                const mGeo = new THREE.SphereGeometry(1.0, 16, 16);
+                const mMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.9 });
+                moonMesh = new THREE.Mesh(mGeo, mMat);
+                scene.add(moonMesh);
+            }
+
+            planets.push({
+                mesh: mesh,
+                moon: moonMesh,
+                d: cfg.d,
+                sp: cfg.sp,
+                angle: Math.random() * Math.PI * 2,
+                rotSp: 0.01 + Math.random() * 0.01
+            });
+        });
+
+        // --- ANIMATION CORE LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Cosmic rotation of the universe frame
+            spaceField.rotation.y = time * 0.0005;
+
+            // Rotating Sun Core
+            sun.rotation.y += 0.002;
+
+            // Asteroid Physics Updates
+            const asterPositions = asteroidBelt.geometry.attributes.position.array;
+            let index = 0;
+            asterSpeeds.forEach(ast => {
+                ast.angle += ast.speed * 0.3;
+                asterPositions[index] = Math.cos(ast.angle) * ast.radius;
+                asterPositions[index+2] = Math.sin(ast.angle) * ast.radius;
+                index += 3;
+            });
+            asteroidBelt.geometry.attributes.position.needsUpdate = true;
+            asteroidBelt.rotation.y += 0.0002;
+
+            // Planet Physics & Orbit Matrix calculations
+            planets.forEach(p => {
+                p.angle += p.sp * 0.4; // Orbit speed control
+                p.mesh.position.x = Math.cos(p.angle) * p.d;
+                p.mesh.position.z = Math.sin(p.angle) * p.d;
+                p.mesh.rotation.y += p.rotSp; // Rotation on its own axis
+
+                // If planet has a moon, loop it around the parent planet
+                if (p.moon) {
+                    const moonAngle = time * 2.0;
+                    p.moon.position.x = p.mesh.position.x + Math.cos(moonAngle) * 10;
+                    p.moon.position.z = p.mesh.position.z + Math.sin(moonAngle) * 10;
+                    p.moon.position.y = p.mesh.position.y + Math.sin(moonAngle) * 2; // Inclined orbit
+                }
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // --- WINDOW ADAPTABILITY MANAGER ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
